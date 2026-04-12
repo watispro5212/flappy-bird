@@ -112,13 +112,31 @@
 
     document.getElementById('submitBtn').addEventListener('click', async () => {
       if (!user) return;
-      await fetch('/api/scores', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: user.username, score })
-      });
-      alert('Score submitted!');
-      document.getElementById('submitScore').style.display = 'none';
+      document.getElementById('submitBtn').disabled = true;
+      document.getElementById('submitBtn').textContent = 'Submitting...';
+      try {
+        const response = await fetch('/api/scores', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: user.username, score })
+        });
+        const result = await response.json();
+        if (response.ok) {
+          document.getElementById('submitBtn').textContent = 'Submitted! ✓';
+          setTimeout(() => {
+            document.getElementById('submitBtn').textContent = 'Submit Score';
+            document.getElementById('submitBtn').disabled = false;
+          }, 2000);
+        } else {
+          alert('Error: ' + result.message);
+          document.getElementById('submitBtn').textContent = 'Submit Score';
+          document.getElementById('submitBtn').disabled = false;
+        }
+      } catch (e) {
+        alert('Error submitting score: ' + e.message);
+        document.getElementById('submitBtn').textContent = 'Submit Score';
+        document.getElementById('submitBtn').disabled = false;
+      }
     });
 
     function resize() {
@@ -179,9 +197,26 @@
     let difficulty = 1;  // ramps up over time
 
     // ═══════════════════════════════════════════════════════════════════
-    //  PALETTE  — warm sunrise theme
+    //  THEMES — changes based on score
     // ═══════════════════════════════════════════════════════════════════
-    const C = {
+    const THEMES = [
+      { skyTop: "#4ec0ca", skyBot: "#e8d282", mountain1: "#5a9e5f", mountain2: "#4a8952", pipeBody: "#6abf4b", groundTop: "#ded895" },
+      { skyTop: "#1a1a2e", skyBot: "#16213e", mountain1: "#0f3460", mountain2: "#533483", pipeBody: "#e94560", groundTop: "#c44569" },
+      { skyTop: "#ff6b35", skyBot: "#ffd60a", mountain1: "#f7b801", mountain2: "#ee5622", pipeBody: "#004e89", groundTop: "#f4a261" },
+      { skyTop: "#264653", skyBot: "#2a9d8f", mountain1: "#e9c46a", mountain2: "#f4a261", pipeBody: "#e76f51", groundTop: "#d4a574" },
+      { skyTop: "#6a0572", skyBot: "#ab0e86", mountain1: "#e50000", mountain2: "#fc0000", pipeBody: "#00ff00", groundTop: "#c41e3a" },
+    ];
+    let currentTheme = 0;
+
+    function getTheme() {
+      const themeIndex = Math.floor(score / 15) % THEMES.length;
+      return THEMES[themeIndex];
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    //  PALETTE  — warm sunrise theme (default)
+    // ═══════════════════════════════════════════════════════════════════
+    let C = {
       skyTop:    "#4ec0ca",
       skyBot:    "#e8d282",
       cloud:     "rgba(255,255,255,0.75)",
@@ -256,8 +291,9 @@
       const maxTop = PLAY_H - gap - 55;
       const topH = minTop + Math.random() * (maxTop - minTop);
       pipes.push({ x: W + 10, topH, gap, scored: false });
-      if (Math.random() < 0.1) {
-        powerUps.push({ x: W + 10, y: Math.random() * (PLAY_H - 100) + 50 });
+      if (Math.random() < 0.15) {
+        const powerUpY = topH + gap / 2 + (Math.random() - 0.5) * (gap / 2 - 15);
+        powerUps.push({ x: W + 10, y: powerUpY });
       }
     }
 
@@ -297,6 +333,7 @@
     //  DRAWING — SKY / CLOUDS / MOUNTAINS
     // ═══════════════════════════════════════════════════════════════════
     function drawSky() {
+      C = getTheme();
       const g = ctx.createLinearGradient(0, 0, 0, PLAY_H);
       g.addColorStop(0, C.skyTop);
       g.addColorStop(1, C.skyBot);
@@ -321,6 +358,7 @@
 
     function drawMountains() {
       const speed = (state === STATES.PLAY || state === STATES.DYING) ? getSpeed() : 0.4;
+      C = getTheme();
       // Back mountains
       ctx.fillStyle = C.mountain1;
       ctx.beginPath();
@@ -348,8 +386,7 @@
     //  DRAWING — PIPES
     // ═══════════════════════════════════════════════════════════════════
     function drawPipe(px, topH, gap) {
-      const rimH = 22, rimOverhang = 5;
-
+      const rimH = 22, rimOverhang = 5;      C = getTheme();
       // ── Top pipe ───────────────────────────────────
       // Body
       ctx.fillStyle = C.pipeBody;
@@ -404,6 +441,7 @@
     //  DRAWING — GROUND
     // ═══════════════════════════════════════════════════════════════════
     function drawGround() {
+      C = getTheme();
       const gy = PLAY_H;
       // Main fill
       const gg = ctx.createLinearGradient(0, gy, 0, H);

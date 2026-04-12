@@ -80,9 +80,11 @@
 <body>
   <div class="container">
     <h1>Global Leaderboard</h1>
-    <ul class="leaderboard" id="leaderboard"></ul>
+    <ul class="leaderboard" id="leaderboard">
+      <li style="color: #999;">Loading scores...</li>
+    </ul>
     <div class="link">
-      <a href="/">Back to Game</a>
+      <a href="/">Back to Game</a> | <a href="#" id="refresh" onclick="loadLeaderboard(); return false;">Refresh</a>
     </div>
   </div>
 

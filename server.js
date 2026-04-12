@@ -115,10 +115,17 @@ app.post("/api/scores", async (req, res) => {
   let scores = [];
   try {
     scores = JSON.parse(await fs.readFile(path.join(__dirname, "scores.json"), "utf8"));
-  } catch {}
-  scores.push({ username, score });
-  await fs.writeFile(path.join(__dirname, "scores.json"), JSON.stringify(scores));
-  res.json({ message: "Score submitted" });
+  } catch (e) {
+    scores = [];
+  }
+  scores.push({ username, score, timestamp: new Date().toISOString() });
+  try {
+    await fs.writeFile(path.join(__dirname, "scores.json"), JSON.stringify(scores, null, 2));
+    res.json({ message: "Score submitted successfully" });
+  } catch (e) {
+    console.error("Error writing scores file:", e);
+    res.status(500).json({ message: "Error saving score" });
+  }
 });
 
 // ── 404 fallback ──────────────────────────────────────────────────────
