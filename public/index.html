@@ -53,12 +53,35 @@
       z-index: 20;
       cursor: pointer;
     }
+
+    #menu {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      z-index: 10;
+      font-size: 12px;
+    }
+
+    #menu a {
+      color: #4ec0ca;
+      text-decoration: none;
+      margin-left: 10px;
+    }
+
+    #menu span {
+      color: #fff;
+    }
   </style>
 </head>
 <body>
   <div id="wrapper">
     <canvas id="game"></canvas>
     <div id="tap-zone"></div>
+  </div>
+
+  <div id="menu"></div>
+  <div id="submitScore" style="display:none; position:absolute; bottom:100px; left:50%; transform:translateX(-50%); z-index:15;">
+    <button id="submitBtn" style="padding:10px; font-family:'Press Start 2P'; background:#f8c63a; border:none; border-radius:5px; cursor:pointer;">Submit Score</button>
   </div>
 
   <script>
@@ -72,6 +95,31 @@
     const ctx = canvas.getContext("2d");
     canvas.width = W;
     canvas.height = H;
+
+    // ── User and Menu ─────────────────────────────────────────────────
+    const user = JSON.parse(localStorage.getItem('user') || 'null');
+    const menu = document.getElementById('menu');
+    if (user) {
+      menu.innerHTML = `<span>Welcome ${user.username}</span> <a href="#" id="logout">Logout</a> <a href="/leaderboard">Leaderboard</a>`;
+      document.getElementById('logout').addEventListener('click', (e) => {
+        e.preventDefault();
+        localStorage.removeItem('user');
+        location.reload();
+      });
+    } else {
+      menu.innerHTML = `<a href="/login">Login</a> <a href="/signup">Sign Up</a> <a href="/leaderboard">Leaderboard</a>`;
+    }
+
+    document.getElementById('submitBtn').addEventListener('click', async () => {
+      if (!user) return;
+      await fetch('/api/scores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: user.username, score })
+      });
+      alert('Score submitted!');
+      document.getElementById('submitScore').style.display = 'none';
+    });
 
     function resize() {
       const scale = Math.min(window.innerWidth / W, window.innerHeight / H, 1.15) * 0.94;
@@ -187,6 +235,8 @@
     //  PIPES
     // ═══════════════════════════════════════════════════════════════════
     let pipes = [];
+    let powerUps = [];
+    let slowTime = 0;
     const PIPE_W = 54;
     const BASE_GAP = 138;
     const BASE_SPEED = 2.2;
@@ -194,7 +244,11 @@
     let pipeTimer = 0;
 
     function getGap()   { return Math.max(BASE_GAP - difficulty * 3, 105); }
-    function getSpeed() { return BASE_SPEED + difficulty * 0.12; }
+    function getSpeed() { 
+      let s = BASE_SPEED + difficulty * 0.12;
+      if (slowTime > 0) s *= 0.5;
+      return s;
+    }
 
     function spawnPipe() {
       const gap = getGap();
@@ -202,6 +256,9 @@
       const maxTop = PLAY_H - gap - 55;
       const topH = minTop + Math.random() * (maxTop - minTop);
       pipes.push({ x: W + 10, topH, gap, scored: false });
+      if (Math.random() < 0.1) {
+        powerUps.push({ x: W + 10, y: Math.random() * (PLAY_H - 100) + 50 });
+      }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -689,6 +746,8 @@
           sfx.flap();
           score = 0;
           pipes = [];
+          powerUps = [];
+          slowTime = 0;
           pipeTimer = PIPE_SPAWN - 30;
           difficulty = 1;
           scorePopups = [];
@@ -751,6 +810,25 @@
           if (pipes[i].x < -PIPE_W - 20) pipes.splice(i, 1);
         }
 
+        // PowerUps
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+          powerUps[i].x -= speed;
+          if (powerUps[i].x < -50) powerUps.splice(i, 1);
+        }
+
+        // Check collision with powerUps
+        for (let i = powerUps.length - 1; i >= 0; i--) {
+          const p = powerUps[i];
+          if (bird.x < p.x + 20 && bird.x + bird.w > p.x && bird.y < p.y + 20 && bird.y + bird.h > p.y) {
+            powerUps.splice(i, 1);
+            slowTime = 300;
+            sfx.score();
+            emitParticles(p.x + 10, p.y + 10, 8, ["#ffd700", "#fff"]);
+          }
+        }
+
+        if (slowTime > 0) slowTime--;
+
         // Collision
         if (collides()) {
           state = STATES.DYING;
@@ -810,6 +888,14 @@
 
       for (const p of pipes) drawPipe(p.x, p.topH, p.gap);
 
+      // Draw powerUps
+      for (const p of powerUps) {
+        ctx.fillStyle = '#ffd700';
+        ctx.beginPath();
+        ctx.arc(p.x + 10, p.y + 10, 10, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
       drawGround();
       drawBird();
       updateAndDrawParticles();
@@ -822,6 +908,13 @@
       if (state === STATES.DEAD)  drawDeadScreen();
 
       ctx.restore();
+
+      // Show submit score button
+      if (state === STATES.DEAD) {
+        document.getElementById('submitScore').style.display = user ? 'block' : 'none';
+      } else {
+        document.getElementById('submitScore').style.display = 'none';
+      }
 
       // White flash on hit
       if (flash > 0) {
