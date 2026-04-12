@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leaderboard - Flappy Bird</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      height: 100vh;
+      background: linear-gradient(135deg, #4ec0ca, #e8d282);
+      font-family: 'Press Start 2P', monospace;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+    }
+
+    .container {
+      background: rgba(44, 30, 49, 0.9);
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+      text-align: center;
+      max-width: 600px;
+      width: 100%;
+    }
+
+    h1 {
+      margin-bottom: 30px;
+      font-size: 24px;
+    }
+
+    .leaderboard {
+      list-style: none;
+      padding: 0;
+    }
+
+    .leaderboard li {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px;
+      border-bottom: 1px solid #543a4e;
+    }
+
+    .leaderboard li:first-child {
+      background: #ffd700;
+      color: #36273a;
+    }
+
+    .leaderboard li:nth-child(2) {
+      background: #c0c0c0;
+      color: #36273a;
+    }
+
+    .leaderboard li:nth-child(3) {
+      background: #cd7f32;
+      color: #36273a;
+    }
+
+    .link {
+      margin-top: 20px;
+      font-size: 12px;
+    }
+
+    .link a {
+      color: #4ec0ca;
+      text-decoration: none;
+    }
+
+    .link a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Global Leaderboard</h1>
+    <ul class="leaderboard" id="leaderboard"></ul>
+    <div class="link">
+      <a href="/">Back to Game</a>
+    </div>
+  </div>
+
+  <script>
+    async function loadLeaderboard() {
+      const response = await fetch('/api/scores');
+      const scores = await response.json();
+      const list = document.getElementById('leaderboard');
+      list.innerHTML = scores.map((s, i) => `<li><span>${i+1}. ${s.username}</span><span>${s.score}</span></li>`).join('');
+    }
+    loadLeaderboard();
+  </script>
+</body>
+</html>

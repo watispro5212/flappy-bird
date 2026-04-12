@@ -4,6 +4,7 @@ const helmet = require("helmet");
 const path = require("path");
 const https = require("https");
 const http = require("http");
+const fs = require("fs").promises;
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -28,6 +29,9 @@ app.use(
 // ── Compression ───────────────────────────────────────────────────────
 app.use(compression({ level: 6, threshold: 1024 }));
 
+// ── JSON parsing ──────────────────────────────────────────────────────
+app.use(express.json());
+
 // ── Static files with aggressive caching ──────────────────────────────
 app.use(
   express.static(path.join(__dirname, "public"), {
@@ -43,12 +47,78 @@ app.get("/", (_req, res) => {
   res.sendFile(path.join(__dirname, "public", "index.html"));
 });
 
+app.get("/login", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "login.html"));
+});
+
+app.get("/signup", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "signup.html"));
+});
+
+app.get("/leaderboard", (_req, res) => {
+  res.sendFile(path.join(__dirname, "public", "leaderboard.html"));
+});
+
 app.get("/health", (_req, res) => {
   res.status(200).json({
     status: "ok",
     uptime: process.uptime() | 0,
     memory: Math.round(process.memoryUsage().rss / 1024 / 1024) + " MB",
   });
+});
+
+// ── API Routes ────────────────────────────────────────────────────────
+app.post("/api/signup", async (req, res) => {
+  const { username, password, email } = req.body;
+  if (!username || !password || !email) {
+    return res.status(400).json({ message: "All fields required" });
+  }
+  let users = [];
+  try {
+    users = JSON.parse(await fs.readFile(path.join(__dirname, "users.json"), "utf8"));
+  } catch {}
+  if (users.find((u) => u.username === username)) {
+    return res.status(400).json({ message: "Username taken" });
+  }
+  users.push({ username, password, email });
+  await fs.writeFile(path.join(__dirname, "users.json"), JSON.stringify(users));
+  res.json({ message: "User created" });
+});
+
+app.post("/api/login", async (req, res) => {
+  const { username, password } = req.body;
+  let users = [];
+  try {
+    users = JSON.parse(await fs.readFile(path.join(__dirname, "users.json"), "utf8"));
+  } catch {}
+  const user = users.find((u) => u.username === username && u.password === password);
+  if (!user) {
+    return res.status(401).json({ message: "Invalid credentials" });
+  }
+  res.json({ user: { username: user.username, email: user.email } });
+});
+
+app.get("/api/scores", async (req, res) => {
+  let scores = [];
+  try {
+    scores = JSON.parse(await fs.readFile(path.join(__dirname, "scores.json"), "utf8"));
+  } catch {}
+  scores.sort((a, b) => b.score - a.score);
+  res.json(scores.slice(0, 10));
+});
+
+app.post("/api/scores", async (req, res) => {
+  const { username, score } = req.body;
+  if (!username || score == null) {
+    return res.status(400).json({ message: "Username and score required" });
+  }
+  let scores = [];
+  try {
+    scores = JSON.parse(await fs.readFile(path.join(__dirname, "scores.json"), "utf8"));
+  } catch {}
+  scores.push({ username, score });
+  await fs.writeFile(path.join(__dirname, "scores.json"), JSON.stringify(scores));
+  res.json({ message: "Score submitted" });
 });
 
 // ── 404 fallback ──────────────────────────────────────────────────────
